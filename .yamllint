@@ -1,0 +1,14 @@
+---
+extends: default
+
+ignore: |
+  **/.venv/
+
+rules:
+  # Long explanatory comments are house style, in docker-compose.yml above all.
+  line-length: disable
+  # No file here is a multi-document stream, so a leading `---` adds nothing.
+  document-start: disable
+  # GitHub Actions' `on:` is a key, not a boolean; values are still checked.
+  truthy:
+    check-keys: false

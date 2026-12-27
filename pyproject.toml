@@ -1,0 +1,32 @@
+[project]
+name = "shared-packages-workspace"
+version = "0"
+requires-python = ">=3.12"
+
+[tool.uv.workspace]
+members = ["shared"]
+
+[tool.uv.sources]
+shared = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "shared[auth,logging,http,html-extract,file-save]",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
+    # starlette's TestClient needs it.
+    "httpx>=0.28.1",
+    "pre-commit>=4.0.0",
+    "yamllint>=1.35.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["shared/tests"]
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
