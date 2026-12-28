@@ -1,7 +1,7 @@
 [project]
 name = "shared"
 version = "0.1.0"
-description = "Utilities shared across repositories: logging, tracing, correlation IDs, HTTP client, API-key auth, paths, hashing and HTML helpers."
+description = "Utilities shared across repositories: logging, tracing, correlation IDs, HTTP client, API-key auth, database retries, paths, hashing and HTML helpers."
 requires-python = ">=3.12"
 dependencies = []
 
@@ -19,6 +19,10 @@ logging = [
 correlation = ["starlette>=0.37.0"]
 # http.py.
 http = ["shared[correlation]", "httpx2>=2.9.1", "tenacity>=9.1.4"]
+# db.py, with one of the two driver extras below.
+db = ["sqlalchemy[asyncio]>=2.0", "tenacity>=9.1.4"]
+db-psycopg = ["shared[db]", "psycopg[binary,pool]>=3.2"]
+db-asyncpg = ["shared[db]", "asyncpg>=0.29"]
 # auth/.
 auth = ["fastapi>=0.115.0", "pydantic-settings>=2.0.0"]
 
