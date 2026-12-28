@@ -69,9 +69,8 @@ async def test_the_original_error_is_raised_once_the_time_is_spent() -> None:
 
 
 @pytest.mark.asyncio
-async def test_each_driver_gets_the_settings_it_understands() -> None:
-    assert postgres_connect_args("asyncpg") == {"timeout": 10}
-    assert postgres_connect_args("psycopg")["tcp_user_timeout"] == 20_000
+async def test_an_engine_notices_a_dead_connection() -> None:
+    assert postgres_connect_args()["tcp_user_timeout"] == 20_000
     engine = make_postgres_engine("postgresql+psycopg://u:p@localhost/d")
     assert engine.pool._pre_ping
     await engine.dispose()

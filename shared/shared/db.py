@@ -1,6 +1,8 @@
 """Postgres connections that survive a network blip: engine settings that notice
-a dead connection, and a retry for transient failures. Needs the `db` extra
-with `db-psycopg` or `db-asyncpg` for the driver.
+a dead connection, and a retry for transient failures. Needs the `db` extra.
+
+The driver is psycopg (`postgresql+psycopg://`): SQLAlchemy takes it sync or
+async, and LangGraph's checkpointer needs it anyway.
 
 Retry a whole transaction, never one statement of it, and only one that is safe
 to run twice: when the connection drops during a commit, there is no knowing
@@ -10,7 +12,8 @@ whether it went through.
 import logging
 import socket
 
-from sqlalchemy import URL, make_url
+import psycopg
+from sqlalchemy import URL
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from tenacity import (
@@ -44,13 +47,8 @@ def is_transient_db_error(exc: BaseException) -> bool:
         return state.startswith("08") or state in _TRANSIENT_SQLSTATES
     if isinstance(exc, ConnectionError | TimeoutError | socket.gaierror):
         return True
-    # psycopg reports a connection it could not make with no SQLSTATE at all. Told
-    # by name, so that neither driver has to be installed.
-    return any(
-        cls.__module__.split(".")[0].startswith("psycopg")
-        and cls.__name__ in {"OperationalError", "ConnectionTimeout"}
-        for cls in type(exc).__mro__
-    )
+    # A connection that could not be made has no SQLSTATE at all.
+    return isinstance(exc, psycopg.OperationalError)
 
 
 def _log_and_reraise(retry_state: RetryCallState):
@@ -80,11 +78,9 @@ def retry_db_call(
     )
 
 
-def postgres_connect_args(driver: str) -> dict:
+def postgres_connect_args() -> dict:
     """Give up on a server that does not answer, both when connecting and on a
-    connection already open."""
-    if driver == "asyncpg":
-        return {"timeout": CONNECT_TIMEOUT_SECONDS}
+    connection already open. They are libpq's, for any psycopg connection."""
     return {
         "connect_timeout": CONNECT_TIMEOUT_SECONDS,
         # Without these a query sent into a lost network waits many minutes.
@@ -99,7 +95,6 @@ def postgres_connect_args(driver: str) -> dict:
 def make_postgres_engine(url: str | URL, **kwargs) -> AsyncEngine:
     """An engine that replaces dead pooled connections. `connect_args` given here
     are added to the defaults and win over them."""
-    args = postgres_connect_args(make_url(url).get_driver_name())
-    args.update(kwargs.pop("connect_args", {}))
+    args = postgres_connect_args() | kwargs.pop("connect_args", {})
     kwargs.setdefault("pool_pre_ping", True)
     return create_async_engine(url, connect_args=args, **kwargs)

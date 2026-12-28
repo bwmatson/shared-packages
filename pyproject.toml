@@ -11,7 +11,7 @@ shared = { workspace = true }
 
 [dependency-groups]
 dev = [
-    "shared[auth,logging,http,html-extract,file-save,db-psycopg]",
+    "shared[auth,logging,http,html-extract,file-save,db]",
     "pytest>=8.0.0",
     "pytest-asyncio>=0.24.0",
     # starlette's TestClient needs it.
