@@ -13,6 +13,7 @@ One exception: the admin API request model of `shared-deploy-router`
 | `shared` | `shared` | utilities for services (below) |
 | `shared-deploy-router` | `shared_deploy_router` | blue/green reverse proxy, [its README](shared-deploy-router/README.md) |
 | `shared-testing` | `shared_testing` | test helpers, [its README](shared-testing/README.md) |
+| `shared-ops` | `shared_ops` | shell scripts that repositories commit a copy of, [its README](shared-ops/README.md) |
 
 ## `shared`
 

@@ -4,11 +4,12 @@ version = "0"
 requires-python = ">=3.12"
 
 [tool.uv.workspace]
-members = ["shared", "shared-testing", "shared-deploy-router"]
+members = ["shared", "shared-testing", "shared-deploy-router", "shared-ops"]
 
 [tool.uv.sources]
 shared = { workspace = true }
 shared-deploy-router = { workspace = true }
+shared-ops = { workspace = true }
 shared-testing = { workspace = true }
 
 [dependency-groups]
@@ -16,6 +17,7 @@ dev = [
     "shared[auth,logging,http,html-extract,file-save,db]",
     "shared-testing",
     "shared-deploy-router",
+    "shared-ops",
     "pytest>=8.0.0",
     "pytest-asyncio>=0.24.0",
     # starlette's TestClient needs it.
@@ -25,7 +27,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["shared/tests", "shared-testing/tests", "shared-deploy-router/tests"]
+testpaths = ["shared/tests", "shared-testing/tests", "shared-deploy-router/tests", "shared-ops/tests"]
 asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
