@@ -1,4 +1,4 @@
-"""Coverage for src/proxy.py's retry behavior — the fix for deploy-router's
+"""Coverage for the proxy's retry behavior — the fix for deploy-router's
 own proxy having zero retry protection despite being the one component
 whose whole job is making a backend swap transparent to callers. Confirms
 the two things that matter: a GET recovers from one transient connection
@@ -12,8 +12,7 @@ from unittest import mock
 
 import httpx2
 import pytest
-from shared_deploy_router.proxy import build_proxy_app
-from shared_deploy_router.registry import Backend, ServiceConfig, ServiceState
+from shared_deploy_router import Backend, ServiceConfig, ServiceState, build_proxy_app
 
 
 def _fake_client(send_side_effect) -> SimpleNamespace:

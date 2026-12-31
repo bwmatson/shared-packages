@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 from pydantic import ValidationError
-from shared_deploy_router.registry import Backend
+from shared_deploy_router import Backend
 
 
 def test_backend_rejects_non_datetime_registered_at():

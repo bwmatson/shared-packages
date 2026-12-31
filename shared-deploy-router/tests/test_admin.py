@@ -1,11 +1,17 @@
-"""Coverage for src/admin.py's routes through build_admin_app(): the
+"""Coverage for the admin routes through build_admin_app(): the
 X-Api-Key gate, unknown-service 404s, the register -> cancel-drain flow and
 reap-now's draining-only guard."""
 
 import pytest
 from fastapi.testclient import TestClient
 from shared.auth.settings import settings as auth_settings
-from shared_deploy_router import admin, registry
+from shared_deploy_router import (
+    RouterSettings,
+    ServiceConfig,
+    admin,
+    build_admin_app,
+    build_services,
+)
 
 KEY = {"X-Api-Key": "test-admin-key"}
 
@@ -18,11 +24,17 @@ def _register(client, name):
     )
 
 
+DOCKER_API = "http://docker.invalid:2375"
+
+
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr(auth_settings, "api_key", "test-admin-key")
-    monkeypatch.setattr(registry, "SERVICES", {})
-    return TestClient(admin.build_admin_app())
+    services = build_services(
+        [ServiceConfig(name="kg-svc", proxy_port=9621, activity_path="/a", is_idle=bool)]
+    )
+    settings = RouterSettings(admin_port=7021, docker_api_base_url=DOCKER_API)
+    return TestClient(build_admin_app(services, settings))
 
 
 def test_admin_routes_reject_missing_or_wrong_key(client):
@@ -75,13 +87,13 @@ def test_reap_now_refuses_current_backend(client):
 def test_reap_now_stops_and_forgets_draining_backend(client, monkeypatch):
     stopped = []
 
-    async def _stop(name):
-        stopped.append(name)
+    async def _stop(name, *, docker_api_base_url):
+        stopped.append((name, docker_api_base_url))
 
     monkeypatch.setattr(admin.docker_client, "stop_and_remove", _stop)
     _register(client, "kg-a")
     _register(client, "kg-b")
     resp = client.post("/admin/kg-svc/backends/kg-a/reap-now", headers=KEY)
     assert resp.json() == {"reaped": "kg-a"}
-    assert stopped == ["kg-a"]
+    assert stopped == [("kg-a", DOCKER_API)]
     assert client.get("/admin/kg-svc/status", headers=KEY).json()["draining"] == []

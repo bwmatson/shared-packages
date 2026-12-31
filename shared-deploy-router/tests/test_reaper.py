@@ -1,4 +1,4 @@
-"""Coverage for src/reaper.py's `_sweep_service` — the reap state machine
+"""Coverage for reaper.py's `_sweep_service` — the reap state machine
 itself has zero test coverage despite its own module docstring documenting
 exactly the failure modes it's designed around: a probe that errors/times
 out/500s must never be treated as idle (fail-closed), the idle timer must
@@ -12,8 +12,10 @@ from unittest import mock
 
 import httpx2
 import pytest
-from shared_deploy_router import reaper
-from shared_deploy_router.registry import Backend, ServiceConfig, ServiceState
+from shared_deploy_router import Backend, RouterSettings, ServiceConfig, ServiceState, reaper
+
+GRACE_S = 600
+SETTINGS = RouterSettings(admin_port=7021, drain_grace_seconds=GRACE_S)
 
 
 def _service_with_draining_backend(
@@ -48,7 +50,7 @@ async def test_probe_busy_resets_idle_since_without_reaping():
         mock.patch.object(reaper, "_probe_idle", new=mock.AsyncMock(return_value=False)),
         mock.patch.object(reaper.docker_client, "stop_and_remove", new=mock.AsyncMock()) as stop,
     ):
-        await reaper._sweep_service(service)
+        await reaper._sweep_service(service, SETTINGS)
 
     assert backend.idle_since is None
     assert backend.name in service.draining
@@ -62,7 +64,7 @@ async def test_probe_idle_for_first_time_starts_timer_without_reaping():
         mock.patch.object(reaper, "_probe_idle", new=mock.AsyncMock(return_value=True)),
         mock.patch.object(reaper.docker_client, "stop_and_remove", new=mock.AsyncMock()) as stop,
     ):
-        await reaper._sweep_service(service)
+        await reaper._sweep_service(service, SETTINGS)
 
     assert backend.idle_since is not None
     assert backend.name in service.draining
@@ -71,13 +73,13 @@ async def test_probe_idle_for_first_time_starts_timer_without_reaping():
 
 @pytest.mark.asyncio
 async def test_idle_backend_not_reaped_before_grace_period_elapses():
-    barely_idle = datetime.now(UTC) - timedelta(seconds=reaper.settings.drain_grace_seconds - 5)
+    barely_idle = datetime.now(UTC) - timedelta(seconds=GRACE_S - 5)
     service, backend = _service_with_draining_backend(idle_since=barely_idle)
     with (
         mock.patch.object(reaper, "_probe_idle", new=mock.AsyncMock(return_value=True)),
         mock.patch.object(reaper.docker_client, "stop_and_remove", new=mock.AsyncMock()) as stop,
     ):
-        await reaper._sweep_service(service)
+        await reaper._sweep_service(service, SETTINGS)
 
     assert backend.name in service.draining
     stop.assert_not_awaited()
@@ -85,15 +87,15 @@ async def test_idle_backend_not_reaped_before_grace_period_elapses():
 
 @pytest.mark.asyncio
 async def test_idle_backend_reaped_once_grace_period_elapses():
-    long_idle = datetime.now(UTC) - timedelta(seconds=reaper.settings.drain_grace_seconds + 5)
+    long_idle = datetime.now(UTC) - timedelta(seconds=GRACE_S + 5)
     service, backend = _service_with_draining_backend(idle_since=long_idle)
     with (
         mock.patch.object(reaper, "_probe_idle", new=mock.AsyncMock(return_value=True)),
         mock.patch.object(reaper.docker_client, "stop_and_remove", new=mock.AsyncMock()) as stop,
     ):
-        await reaper._sweep_service(service)
+        await reaper._sweep_service(service, SETTINGS)
 
-    stop.assert_awaited_once_with(backend.name)
+    stop.assert_awaited_once_with(backend.name, docker_api_base_url=SETTINGS.docker_api_base_url)
     assert backend.name not in service.draining
 
 
@@ -104,7 +106,7 @@ async def test_reap_skipped_if_backend_already_removed_concurrently():
     acquiring the lock, _sweep_service must not stop/remove a container
     that's no longer this backend's to manage — the exact race its own
     'reaped or cancel-drained concurrently' comment calls out."""
-    long_idle = datetime.now(UTC) - timedelta(seconds=reaper.settings.drain_grace_seconds + 5)
+    long_idle = datetime.now(UTC) - timedelta(seconds=GRACE_S + 5)
     service, backend = _service_with_draining_backend(idle_since=long_idle)
 
     async def _probe_idle_and_race(*_args, **_kwargs) -> bool:
@@ -116,14 +118,14 @@ async def test_reap_skipped_if_backend_already_removed_concurrently():
         mock.patch.object(reaper, "_probe_idle", new=_probe_idle_and_race),
         mock.patch.object(reaper.docker_client, "stop_and_remove", new=mock.AsyncMock()) as stop,
     ):
-        await reaper._sweep_service(service)
+        await reaper._sweep_service(service, SETTINGS)
 
     stop.assert_not_awaited()
 
 
 @pytest.mark.asyncio
 async def test_reap_failure_leaves_backend_draining_for_retry_next_sweep():
-    long_idle = datetime.now(UTC) - timedelta(seconds=reaper.settings.drain_grace_seconds + 5)
+    long_idle = datetime.now(UTC) - timedelta(seconds=GRACE_S + 5)
     service, backend = _service_with_draining_backend(idle_since=long_idle)
     with (
         mock.patch.object(reaper, "_probe_idle", new=mock.AsyncMock(return_value=True)),
@@ -133,9 +135,9 @@ async def test_reap_failure_leaves_backend_draining_for_retry_next_sweep():
             new=mock.AsyncMock(side_effect=RuntimeError("boom")),
         ) as stop,
     ):
-        await reaper._sweep_service(service)
+        await reaper._sweep_service(service, SETTINGS)
 
-    stop.assert_awaited_once_with(backend.name)
+    stop.assert_awaited_once_with(backend.name, docker_api_base_url=SETTINGS.docker_api_base_url)
     assert backend.name in service.draining
 
 
