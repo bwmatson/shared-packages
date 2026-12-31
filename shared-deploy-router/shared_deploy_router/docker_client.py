@@ -1,5 +1,6 @@
 """Talks to the docker-socket-proxy sidecar (tecnativa/docker-socket-proxy,
-see docker-compose.yml) rather than /var/run/docker.sock directly — that
+see the
+repository's docker-compose.yml) rather than /var/run/docker.sock directly — that
 sidecar is configured to allow only container list/stop/delete, nothing
 else (no exec, no image/volume/network mutation), so this router never
 holds raw Docker-Engine-equivalent-root access even though it does end up
@@ -14,13 +15,11 @@ import logging
 
 import httpx2
 
-from shared_deploy_router.settings import settings
-
 logger = logging.getLogger(__name__)
 
 
-async def stop_and_remove(container_name: str) -> None:
-    async with httpx2.AsyncClient(base_url=settings.docker_api_base_url, timeout=30.0) as client:
+async def stop_and_remove(container_name: str, *, docker_api_base_url: str) -> None:
+    async with httpx2.AsyncClient(base_url=docker_api_base_url, timeout=30.0) as client:
         stop_resp = await client.post(f"/containers/{container_name}/stop")
         # 304 = already stopped, 404 = already gone — both fine to proceed past.
         if stop_resp.status_code not in (204, 304, 404):

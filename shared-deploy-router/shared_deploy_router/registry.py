@@ -1,22 +1,19 @@
-"""In-memory backend registry, one per protected service — kg-svc only in
-this repo (~/hermes runs its own copy of this router for a2a).
+"""In-memory backend registry, one per protected service.
 
 Each service has at most one `current` backend (gets every new proxied
 request) and zero or more `draining` backends (kept reachable for whatever
 request is already in flight against them, never handed a new one, and
-polled by src/reaper.py until their own activity probe reports idle for
-`settings.drain_grace_seconds`).
+polled by reaper.py until their own activity probe reports idle for
+`drain_grace_seconds`).
 
-Deliberately in-process/non-persisted, matching this repo's existing
-convention for exactly this kind of state (a2a's own job_state.py is
-in-memory too) — a router restart loses draining-backend bookkeeping, but
+Deliberately in-process and non-persisted: a router restart loses draining-backend bookkeeping, but
 that only means an already-idle-eligible old container waits to be reaped
 until an operator re-registers or force-reaps it; it does not risk killing
 something active, since idle_since always starts fresh (never assumed).
 """
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -48,10 +45,9 @@ class ServiceConfig:
     # call sites (see reaper.py): any probe error/timeout is treated as
     # "not idle", never as a truthy default from this function.
     is_idle: Callable[[dict], bool]
-    # Extra headers the reaper must send with every activity-probe GET
-    # against this service's backends — kg-svc's X-API-Key, since LightRAG
-    # gates its whole HTTP surface behind it when set. Empty for a service
-    # whose activity route has no auth.
+    # Extra headers the reaper sends with every activity-probe GET against
+    # this service's backends, for a backend that gates that route. Empty for
+    # one whose activity route has no auth.
     activity_headers: dict[str, str] = field(default_factory=dict)
 
 
@@ -66,90 +62,54 @@ class ServiceState:
         return base_url.rstrip("/") + self.config.activity_path
 
 
-def _kg_svc_is_idle(body: dict) -> bool:
-    # LightRAG's own GET /documents/pipeline_status — "busy" is its
-    # existing field, no code change on kg-svc's side needed.
-    return body.get("busy", True) is False
+def build_services(configs: Iterable[ServiceConfig]) -> dict[str, ServiceState]:
+    """A fresh registry, with no backends yet, keyed by service name."""
+    return {config.name: ServiceState(config=config) for config in configs}
 
 
-SERVICES: dict[str, ServiceState] = {}
+def _demote_current(service: ServiceState, now: datetime) -> Backend | None:
+    """Moves the current backend, if any, to draining and returns it. The
+    caller holds service.lock and sets the new current."""
+    old = service.current
+    if old is not None:
+        old.role = "draining"
+        old.draining_since = now
+        old.idle_since = None
+        service.draining[old.name] = old
+    return old
 
 
-def _build_services() -> dict[str, ServiceState]:
-    from shared_deploy_router.settings import settings
-
-    kg_svc_activity_headers = (
-        {"X-API-Key": settings.lightrag_api_key} if settings.lightrag_api_key else {}
-    )
-
-    return {
-        "kg-svc": ServiceState(
-            config=ServiceConfig(
-                name="kg-svc",
-                proxy_port=settings.kg_svc_proxy_port,
-                activity_path="/documents/pipeline_status",
-                is_idle=_kg_svc_is_idle,
-                activity_headers=kg_svc_activity_headers,
-            )
-        ),
-    }
-
-
-def get_service(name: str) -> ServiceState | None:
-    if not SERVICES:
-        SERVICES.update(_build_services())
-    return SERVICES.get(name)
-
-
-def all_services() -> dict[str, ServiceState]:
-    if not SERVICES:
-        SERVICES.update(_build_services())
-    return SERVICES
-
-
-async def promote(service: ServiceState, name: str, base_url: str) -> Backend:
-    """Registers `name`/`base_url` as the new current backend for
-    `service`. If a current backend already exists, it moves to draining
-    (never dropped outright — see reaper.py for how it actually goes
-    away). Re-promoting an already-draining backend (see cancel_drain in
-    src/admin.py) is a separate operation, not this one."""
+async def promote(
+    service: ServiceState, name: str, base_url: str
+) -> tuple[Backend, Backend | None]:
+    """Registers `name`/`base_url` as the new current backend for `service`,
+    and returns it with the backend it demoted. A demoted backend is never
+    dropped outright — see reaper.py for how it goes away. Re-promoting a
+    draining backend is cancel_drain."""
     async with service.lock:
         now = datetime.now(UTC)
-        if service.current is not None:
-            old = service.current
-            old.role = "draining"
-            old.draining_since = now
-            old.idle_since = None
-            service.draining[old.name] = old
-        backend = Backend(
+        demoted = _demote_current(service, now)
+        service.current = Backend(
             name=name,
             base_url=base_url,
             activity_url=service.activity_url_for(base_url),
             role="current",
             registered_at=now,
         )
-        service.current = backend
-        return backend
+        return service.current, demoted
 
 
-async def cancel_drain(service: ServiceState, name: str) -> Backend:
-    """Promotes a currently-draining backend back to current — the abort
-    path for a bad deploy. Whatever is current now (the backend that was
-    about to replace it) becomes draining instead, exactly like a normal
-    promote."""
+async def cancel_drain(service: ServiceState, name: str) -> tuple[Backend, Backend | None]:
+    """Promotes a draining backend back to current — the abort path for a bad
+    deploy — and returns it with the backend that becomes draining instead.
+    Raises KeyError if `name` is not draining."""
     async with service.lock:
         backend = service.draining.pop(name, None)
         if backend is None:
             raise KeyError(name)
-        now = datetime.now(UTC)
-        if service.current is not None:
-            old = service.current
-            old.role = "draining"
-            old.draining_since = now
-            old.idle_since = None
-            service.draining[old.name] = old
+        demoted = _demote_current(service, datetime.now(UTC))
         backend.role = "current"
         backend.draining_since = None
         backend.idle_since = None
         service.current = backend
-        return backend
+        return backend, demoted

@@ -2,6 +2,7 @@
 name = "shared-testing"
 version = "0.1.0"
 description = "Test helpers used by more than one repository: a fake `docker` CLI for tests of shell scripts."
+readme = "README.md"
 requires-python = ">=3.12"
 dependencies = []
 

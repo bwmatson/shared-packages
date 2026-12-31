@@ -2,6 +2,7 @@
 name = "shared-deploy-router"
 version = "0.1.0"
 description = "Stable-identity reverse proxy for blue/green redeploys: routes new requests to the current backend, lets a draining backend finish its open ones, and reaps it once it has been idle."
+readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115.0",
