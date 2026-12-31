@@ -5,6 +5,15 @@ Code used by more than one of my repositories. Each package is a folder here.
 No API models or contracts of our own services live here: they belong to the
 repository that owns the route. Models for third-party APIs may.
 
+One exception: the admin API request model of `shared-deploy-router`
+(`RegisterBackend`) lives here, because the route it belongs to does.
+
+| Package | Module | What |
+|---|---|---|
+| `shared` | `shared` | utilities for services (below) |
+| `shared-deploy-router` | `shared_deploy_router` | blue/green reverse proxy, [its README](shared-deploy-router/README.md) |
+| `shared-testing` | `shared_testing` | test helpers, [its README](shared-testing/README.md) |
+
 ## `shared`
 
 | Module | What | Extra |
@@ -31,7 +40,14 @@ dependencies = ["shared[auth,logging]"]
 shared = { git = "https://github.com/bwmatson/shared-packages.git", subdirectory = "shared", rev = "<sha>" }
 ```
 
+The other packages are pinned the same way, each with its own folder as
+`subdirectory`. `shared-deploy-router` depends on `shared`, so a repository
+that uses both pins them at the same commit.
+
 ## Develop
+
+No function may have a cognitive complexity over 10 (complexipy, run by
+pre-commit; the limit is in `pyproject.toml`).
 
 ```bash
 uv run pytest

@@ -25,3 +25,9 @@ repos:
       - id: ruff
         args: [--fix]
       - id: ruff-format
+
+  # The limit is [tool.complexipy] in pyproject.toml.
+  - repo: https://github.com/rohaquinlop/complexipy-pre-commit
+    rev: v9.0.0
+    hooks:
+      - id: complexipy

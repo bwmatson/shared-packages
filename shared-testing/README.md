@@ -1,0 +1,33 @@
+# shared-testing
+
+Test helpers used by more than one repository. Standard library only.
+
+## The fake `docker` CLI
+
+For tests that run a boot, deploy, backup or database-bootstrap script with no
+Docker behind it. `install_fake_docker` writes an executable `docker` into a
+directory the test puts first on `PATH`:
+
+```python
+from shared_testing import install_fake_docker
+
+install_fake_docker(tmp_path / "bin")
+env = {
+    **os.environ,
+    "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}",
+    "FAKE_DOCKER_STATE": str(tmp_path / "state.json"),  # must exist: JSON object
+    "FAKE_DOCKER_LOG": str(tmp_path / "docker.log"),
+}
+```
+
+It answers from the state file, and appends one JSON line per call to the log:
+`{"args": [...], "stdin": "...", "pgport": "..." | null}`. The state keys are
+listed in [fake_docker.py](shared_testing/fake_docker.py).
+
+```toml
+[dependency-groups]
+dev = ["shared-testing"]
+
+[tool.uv.sources]
+shared-testing = { git = "https://github.com/bwmatson/shared-packages.git", subdirectory = "shared-testing", rev = "<sha>" }
+```
