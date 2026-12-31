@@ -1,10 +1,10 @@
 [project]
 name = "shared-testing"
 version = "0.1.0"
-description = "Test helpers used by more than one repository: a fake `docker` CLI for tests of shell scripts."
+description = "Test helpers used by more than one repository: a fake `docker` CLI for tests of shell scripts, and a guard against a bare `pytest` at a workspace root."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["pytest>=8.0.0"]
 
 [build-system]
 requires = ["hatchling"]

@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 members = [
     "shared",
     "shared-deploy-router",
+    "shared-ops",
     "shared-packages-workspace",
     "shared-testing",
 ]
@@ -1180,6 +1181,9 @@ logging = [
     { name = "opentelemetry-exporter-otlp-proto-http" },
     { name = "opentelemetry-sdk" },
 ]
+retry = [
+    { name = "tenacity" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -1191,13 +1195,13 @@ requires-dist = [
     { name = "psycopg", extras = ["binary", "pool"], marker = "extra == 'db'", specifier = ">=3.2" },
     { name = "pydantic-settings", marker = "extra == 'auth'", specifier = ">=2.0.0" },
     { name = "selectolax", marker = "extra == 'html-extract'", specifier = ">=0.3.0" },
-    { name = "shared", extras = ["correlation"], marker = "extra == 'http'", editable = "shared" },
+    { name = "shared", extras = ["correlation", "retry"], marker = "extra == 'http'", editable = "shared" },
+    { name = "shared", extras = ["retry"], marker = "extra == 'db'", editable = "shared" },
     { name = "sqlalchemy", extras = ["asyncio"], marker = "extra == 'db'", specifier = ">=2.0" },
     { name = "starlette", marker = "extra == 'correlation'", specifier = ">=0.37.0" },
-    { name = "tenacity", marker = "extra == 'db'", specifier = ">=9.1.4" },
-    { name = "tenacity", marker = "extra == 'http'", specifier = ">=9.1.4" },
+    { name = "tenacity", marker = "extra == 'retry'", specifier = ">=9.1.4" },
 ]
-provides-extras = ["file-save", "html-extract", "logging", "correlation", "http", "db", "auth"]
+provides-extras = ["file-save", "html-extract", "logging", "correlation", "retry", "http", "db", "auth"]
 
 [[package]]
 name = "shared-deploy-router"
@@ -1223,6 +1227,11 @@ requires-dist = [
 ]
 
 [[package]]
+name = "shared-ops"
+version = "0.1.0"
+source = { editable = "shared-ops" }
+
+[[package]]
 name = "shared-packages-workspace"
 version = "0"
 source = { virtual = "." }
@@ -1235,6 +1244,7 @@ dev = [
     { name = "pytest-asyncio" },
     { name = "shared", extra = ["auth", "db", "file-save", "html-extract", "http", "logging"] },
     { name = "shared-deploy-router" },
+    { name = "shared-ops" },
     { name = "shared-testing" },
     { name = "yamllint" },
 ]
@@ -1249,6 +1259,7 @@ dev = [
     { name = "pytest-asyncio", specifier = ">=0.24.0" },
     { name = "shared", extras = ["auth", "logging", "http", "html-extract", "file-save", "db"], editable = "shared" },
     { name = "shared-deploy-router", editable = "shared-deploy-router" },
+    { name = "shared-ops", editable = "shared-ops" },
     { name = "shared-testing", editable = "shared-testing" },
     { name = "yamllint", specifier = ">=1.35.0" },
 ]
@@ -1257,6 +1268,12 @@ dev = [
 name = "shared-testing"
 version = "0.1.0"
 source = { editable = "shared-testing" }
+dependencies = [
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pytest", specifier = ">=8.0.0" }]
 
 [[package]]
 name = "sqlalchemy"
