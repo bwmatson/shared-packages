@@ -1,6 +1,25 @@
 # shared-testing
 
-Test helpers used by more than one repository. Standard library only.
+Test helpers used by more than one repository. Depends on pytest; the fake
+`docker` itself uses the standard library only.
+
+## The bare `pytest` guard
+
+For a workspace whose members each have a top-level `src` package: one
+environment holding them all would resolve one member's `src` from another's
+tests. In the root `conftest.py`:
+
+```python
+from shared_testing import bare_pytest_guard
+
+pytest_collection = bare_pytest_guard("Bare `pytest` does not work here. Run `poe test`.")
+```
+
+A `pytest` with no path, run from the root, exits with that message. A named path,
+or a run from inside a member, is not affected.
+
+pytest loads the root `conftest.py` in a member's run too, when the root is its
+rootdir, so every environment that runs tests needs `shared-testing`.
 
 ## The fake `docker` CLI
 

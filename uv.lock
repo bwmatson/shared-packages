@@ -1260,6 +1260,12 @@ dev = [
 name = "shared-testing"
 version = "0.1.0"
 source = { editable = "shared-testing" }
+dependencies = [
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pytest", specifier = ">=8.0.0" }]
 
 [[package]]
 name = "sqlalchemy"
