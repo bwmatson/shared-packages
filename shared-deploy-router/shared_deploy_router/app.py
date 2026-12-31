@@ -68,6 +68,7 @@ def run(
     *,
     on_demoted: DemotionHook | None = None,
 ) -> None:
-    """Configures logging and serves until stopped."""
+    """Configures logging, then serves until the process is signalled: a
+    signal ends the process, so this does not return."""
     configure_logging(settings.log_level)
     asyncio.run(serve(configs, settings, on_demoted=on_demoted))

@@ -23,14 +23,13 @@ from shared.http import retry_http_call
 from shared_deploy_router.registry import ServiceState
 
 # Only genuinely idempotent methods get retried on a connection failure — a
-# RequestError here most often means the connection never reached the
-# backend at all (refused/reset before any bytes went out, the realistic
-# shape during a backend swap), but that's not provably true for every
-# case (a request could time out after the backend already started
-# processing it). Retrying a GET/HEAD/PUT/DELETE/OPTIONS that never lands
-# is harmless; retrying a POST/PATCH that DID land risks a duplicate
-# side-effecting call (e.g. a duplicate task submission through a2a) — so
-# those two pass through unretried, exactly as today.
+# RequestError here most often means the connection never reached the backend
+# at all (refused/reset before any bytes went out, the realistic shape during a
+# backend swap), but that's not provably true for every case (a request could
+# time out after the backend already started processing it). Retrying a
+# GET/HEAD/PUT/DELETE/OPTIONS that never lands is harmless; retrying a
+# POST/PATCH that DID land risks a duplicate side-effecting call (e.g. a
+# duplicate task submission through a2a) — so those two are not retried.
 _IDEMPOTENT_METHODS = {"GET", "HEAD", "PUT", "DELETE", "OPTIONS"}
 
 _HOP_BY_HOP = {

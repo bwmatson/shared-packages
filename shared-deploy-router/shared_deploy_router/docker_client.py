@@ -1,13 +1,12 @@
 """Talks to the docker-socket-proxy sidecar (tecnativa/docker-socket-proxy,
-see the
-repository's docker-compose.yml) rather than /var/run/docker.sock directly — that
-sidecar is configured to allow only container list/stop/delete, nothing
-else (no exec, no image/volume/network mutation), so this router never
-holds raw Docker-Engine-equivalent-root access even though it does end up
-deciding when a container dies.
+see the repository's docker-compose.yml) rather than /var/run/docker.sock
+directly — that sidecar is configured to allow only container
+list/stop/delete, nothing else (no exec, no image/volume/network mutation), so
+this router never holds raw Docker-Engine-equivalent-root access even though it
+does end up deciding when a container dies.
 
-Plain Docker Engine API calls, unversioned (dockerd defaults to its
-newest supported version when no /v1.NN/ prefix is given) — the proxy is a
+Plain Docker Engine API calls, unversioned (dockerd defaults to its newest
+supported version when no /v1.NN/ prefix is given) — the proxy is a
 transparent filter in front of the same API, not a different one.
 """
 

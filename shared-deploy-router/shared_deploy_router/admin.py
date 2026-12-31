@@ -7,6 +7,7 @@ authenticated surface in this service — the public proxy routes
 
 from collections.abc import Mapping
 from datetime import UTC, datetime
+from functools import partial
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
@@ -15,7 +16,14 @@ from shared.auth import require_api_key
 
 from shared_deploy_router import docker_client
 from shared_deploy_router.demotion import Demotion, DemotionCause, DemotionHook, notify
-from shared_deploy_router.registry import Backend, ServiceState, cancel_drain, promote
+from shared_deploy_router.registry import (
+    Backend,
+    BackendStopping,
+    ServiceState,
+    cancel_drain,
+    promote,
+    stop_draining,
+)
 from shared_deploy_router.settings import RouterSettings
 
 router = APIRouter(prefix="/admin", dependencies=[Depends(require_api_key)])
@@ -105,7 +113,10 @@ async def register_backend(service_name: str, body: RegisterBackend, context: Co
     for `service_name`. Whatever was current before (if anything) moves to
     draining — see registry.py's promote()."""
     service = context.service(service_name)
-    backend, old = await promote(service, body.name, body.base_url)
+    try:
+        backend, old = await promote(service, body.name, body.base_url)
+    except BackendStopping as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
     context.demoted(service_name, old, backend, DemotionCause.REGISTERED)
     return _backend_status(backend, datetime.now(UTC), context.settings.drain_grace_seconds)
 
@@ -117,6 +128,8 @@ async def cancel_drain_backend(service_name: str, backend_name: str, context: Co
     service = context.service(service_name)
     try:
         backend, old = await cancel_drain(service, backend_name)
+    except BackendStopping as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
     except KeyError:
         raise HTTPException(
             status_code=404,
@@ -138,10 +151,11 @@ async def reap_now(service_name: str, backend_name: str, context: Context) -> di
                 status_code=404,
                 detail=f"{backend_name!r} is not a draining backend of {service_name!r}",
             )
-        await docker_client.stop_and_remove(
-            backend_name, docker_api_base_url=context.settings.docker_api_base_url
+        stop = partial(
+            docker_client.stop_and_remove,
+            docker_api_base_url=context.settings.docker_api_base_url,
         )
-        service.draining.pop(backend_name, None)
+        await stop_draining(service, service.draining[backend_name], stop)
     return {"reaped": backend_name}
 
 

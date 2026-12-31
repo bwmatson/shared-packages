@@ -95,6 +95,12 @@ count. The registry is in memory: a restarted router forgets draining backends,
 which then wait for an operator.
 
 A name is in a service's registry at most once, and the current backend is
-never reaped. A registration that arrives while that name is being stopped
-waits for the stop, then registers it as a new backend: the router does not
-check that a registered container is running.
+never reaped.
+
+Once a backend's stop has been attempted, by the reaper or `reap-now`, its
+container may be stopping or gone even if the call failed. It stays draining,
+every sweep retries the stop without probing it, and it cannot be made current:
+registering its name or `cancel-drain` answers **409**, as does a registration
+that was waiting while the name was stopped. Register a new container instead.
+After the stop succeeds the router forgets the name, and does not check that a
+container registered under it later is running.

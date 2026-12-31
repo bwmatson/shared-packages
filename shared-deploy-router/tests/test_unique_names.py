@@ -150,28 +150,3 @@ async def test_a_waiting_reap_spares_a_backend_revived_and_demoted_again(stopped
 
     stopped.assert_not_awaited()
     assert names(service) == ("c", ["b", "a"])
-
-
-@pytest.mark.asyncio
-async def test_registering_a_name_mid_reap_waits_for_the_reap_to_finish(stopped):
-    service = new_service()
-    await promote(service, "a", "http://a")
-    await promote(service, "b", "http://b")
-    long_idle(service, "a")
-    stopping, release = asyncio.Event(), asyncio.Event()
-
-    async def slow_stop(*_, **__):
-        stopping.set()
-        await release.wait()
-
-    stopped.side_effect = slow_stop
-    sweep = asyncio.create_task(reaper._sweep_service(service, SETTINGS))
-    await asyncio.wait_for(stopping.wait(), timeout=5)
-    registration = asyncio.create_task(promote(service, "a", "http://a"))
-    await asyncio.sleep(0)
-
-    assert service.current.name == "b"  # not current while it is being stopped
-    release.set()
-    await asyncio.wait_for(asyncio.gather(sweep, registration), timeout=5)
-    assert names(service) == ("a", ["b"])
-    stopped.assert_awaited_once()

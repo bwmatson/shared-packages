@@ -6,14 +6,16 @@ request is already in flight against them, never handed a new one, and
 polled by reaper.py until their own activity probe reports idle for
 `drain_grace_seconds`).
 
-Deliberately in-process and non-persisted: a router restart loses draining-backend bookkeeping, but
-that only means an already-idle-eligible old container waits to be reaped
-until an operator re-registers or force-reaps it; it does not risk killing
-something active, since idle_since always starts fresh (never assumed).
+Deliberately in-process and non-persisted: a router restart loses
+draining-backend bookkeeping, but that only means an already-idle-eligible old
+container waits to be reaped until an operator re-registers or force-reaps it;
+it does not risk killing something active, since idle_since always starts
+fresh (never assumed).
 """
 
 import asyncio
-from collections.abc import Callable, Iterable
+from collections import Counter
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -33,6 +35,13 @@ class Backend(BaseModel):
     # again always gets the full grace period counted from its latest idle
     # streak, never an earlier one.
     idle_since: datetime | None = None
+    # Set before the first call to stop the container, and never cleared: the
+    # call may take effect even if it raises.
+    stop_attempted: bool = False
+
+
+class BackendStopping(Exception):
+    """The name cannot be made current: its container has been told to stop."""
 
 
 @dataclass
@@ -57,6 +66,9 @@ class ServiceState:
     current: Backend | None = None
     draining: dict[str, Backend] = field(default_factory=dict)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    # Finished stop attempts per name, so that a registration can tell that one
+    # happened while it waited for the lock.
+    stops: Counter[str] = field(default_factory=Counter)
 
     def activity_url_for(self, base_url: str) -> str:
         return base_url.rstrip("/") + self.config.activity_path
@@ -79,6 +91,27 @@ def _demote_current(service: ServiceState, now: datetime) -> Backend | None:
     return old
 
 
+async def stop_draining(
+    service: ServiceState, backend: Backend, stop: Callable[[str], Awaitable[None]]
+) -> None:
+    """Stops a draining backend's container and forgets it. The caller holds
+    service.lock. If `stop` raises, the backend stays draining, marked."""
+    backend.stop_attempted = True
+    try:
+        await stop(backend.name)
+    finally:
+        service.stops[backend.name] += 1
+    service.draining.pop(backend.name, None)
+
+
+def _refuse_if_stopping(service: ServiceState, name: str, stops_before: int) -> None:
+    draining = service.draining.get(name)
+    if service.stops[name] != stops_before or (draining and draining.stop_attempted):
+        raise BackendStopping(
+            f"{name!r} is being stopped and cannot be made current; register a new container"
+        )
+
+
 def _update_current(service: ServiceState, base_url: str) -> Backend:
     current = service.current
     current.base_url = base_url
@@ -95,8 +128,11 @@ async def promote(
 
     A name is in the registry once. Registering the current name again (a
     retry, or a new URL) updates that backend and demotes nothing; registering
-    a draining name takes it out of draining and makes it current."""
+    a draining name takes it out of draining and makes it current. Raises
+    BackendStopping if the name's stop has been attempted."""
+    stops_before = service.stops[name]  # read before waiting for the lock
     async with service.lock:
+        _refuse_if_stopping(service, name, stops_before)
         if service.current is not None and service.current.name == name:
             return _update_current(service, base_url), None
         now = datetime.now(UTC)
@@ -115,11 +151,13 @@ async def promote(
 async def cancel_drain(service: ServiceState, name: str) -> tuple[Backend, Backend | None]:
     """Promotes a draining backend back to current — the abort path for a bad
     deploy — and returns it with the backend that becomes draining instead.
-    Raises KeyError if `name` is not draining."""
+    Raises KeyError if `name` is not draining, BackendStopping if its stop has
+    been attempted."""
     async with service.lock:
-        backend = service.draining.pop(name, None)
-        if backend is None:
+        if name not in service.draining:
             raise KeyError(name)
+        _refuse_if_stopping(service, name, service.stops[name])
+        backend = service.draining.pop(name)
         demoted = _demote_current(service, datetime.now(UTC))
         backend.role = "current"
         backend.draining_since = None
