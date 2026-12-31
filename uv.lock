@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 members = [
     "shared",
     "shared-packages-workspace",
+    "shared-testing",
 ]
 
 [[package]]
@@ -1200,6 +1201,7 @@ dev = [
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "shared", extra = ["auth", "db", "file-save", "html-extract", "http", "logging"] },
+    { name = "shared-testing" },
     { name = "yamllint" },
 ]
 
@@ -1212,8 +1214,14 @@ dev = [
     { name = "pytest", specifier = ">=8.0.0" },
     { name = "pytest-asyncio", specifier = ">=0.24.0" },
     { name = "shared", extras = ["auth", "logging", "http", "html-extract", "file-save", "db"], editable = "shared" },
+    { name = "shared-testing", editable = "shared-testing" },
     { name = "yamllint", specifier = ">=1.35.0" },
 ]
+
+[[package]]
+name = "shared-testing"
+version = "0.1.0"
+source = { editable = "shared-testing" }
 
 [[package]]
 name = "sqlalchemy"

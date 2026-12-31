@@ -4,14 +4,16 @@ version = "0"
 requires-python = ">=3.12"
 
 [tool.uv.workspace]
-members = ["shared"]
+members = ["shared", "shared-testing"]
 
 [tool.uv.sources]
 shared = { workspace = true }
+shared-testing = { workspace = true }
 
 [dependency-groups]
 dev = [
     "shared[auth,logging,http,html-extract,file-save,db]",
+    "shared-testing",
     "pytest>=8.0.0",
     "pytest-asyncio>=0.24.0",
     # starlette's TestClient needs it.
@@ -21,7 +23,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["shared/tests"]
+testpaths = ["shared/tests", "shared-testing/tests"]
 asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
