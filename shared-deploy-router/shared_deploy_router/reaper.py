@@ -35,12 +35,19 @@ async def _probe_idle(service: ServiceState, backend: Backend) -> bool:
         return False
 
 
+def _is_draining(service: ServiceState, backend: Backend) -> bool:
+    """Whether this very registration is still draining, not merely its name."""
+    return service.draining.get(backend.name) is backend
+
+
 async def _reap(
     service: ServiceState, backend: Backend, idle_for: float, docker_api_base_url: str
 ) -> None:
     async with service.lock:
-        if backend.name not in service.draining:
-            return  # reaped or cancel-drained concurrently
+        # While this waited for the lock the name may have been reaped, made
+        # current again, or since demoted afresh (which clears idle_since).
+        if not _is_draining(service, backend) or backend.idle_since is None:
+            return
         try:
             await docker_client.stop_and_remove(
                 backend.name, docker_api_base_url=docker_api_base_url
@@ -57,7 +64,10 @@ async def _reap(
 async def _sweep_backend(
     service: ServiceState, backend: Backend, now: datetime, settings: RouterSettings
 ) -> None:
-    if not await _probe_idle(service, backend):
+    idle = await _probe_idle(service, backend)
+    if not _is_draining(service, backend):
+        return  # re-registered or removed during the probe
+    if not idle:
         backend.idle_since = None
         return
     if backend.idle_since is None:

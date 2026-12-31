@@ -79,15 +79,28 @@ def _demote_current(service: ServiceState, now: datetime) -> Backend | None:
     return old
 
 
+def _update_current(service: ServiceState, base_url: str) -> Backend:
+    current = service.current
+    current.base_url = base_url
+    current.activity_url = service.activity_url_for(base_url)
+    return current
+
+
 async def promote(
     service: ServiceState, name: str, base_url: str
 ) -> tuple[Backend, Backend | None]:
     """Registers `name`/`base_url` as the new current backend for `service`,
-    and returns it with the backend it demoted. A demoted backend is never
-    dropped outright — see reaper.py for how it goes away. Re-promoting a
-    draining backend is cancel_drain."""
+    and returns it with the backend it demoted, if any. A demoted backend is
+    never dropped outright — see reaper.py for how it goes away.
+
+    A name is in the registry once. Registering the current name again (a
+    retry, or a new URL) updates that backend and demotes nothing; registering
+    a draining name takes it out of draining and makes it current."""
     async with service.lock:
+        if service.current is not None and service.current.name == name:
+            return _update_current(service, base_url), None
         now = datetime.now(UTC)
+        service.draining.pop(name, None)
         demoted = _demote_current(service, now)
         service.current = Backend(
             name=name,

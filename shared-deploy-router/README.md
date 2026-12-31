@@ -72,7 +72,9 @@ no backend is registered, 502 if it is unreachable.
 **Admin port, `X-Api-Key` required.** Publish it on loopback only.
 
 - `GET /admin/services`, `GET /admin/{service}/status`
-- `POST /admin/{service}/backends` `{name, base_url}`: the new current backend
+- `POST /admin/{service}/backends` `{name, base_url}`: the new current backend.
+  Sending the current name again updates its URL and demotes nothing, so a
+  retry is safe; sending a draining name makes that backend current again
 - `POST /admin/{service}/backends/{name}/cancel-drain`: abort a bad deploy
 - `POST /admin/{service}/backends/{name}/reap-now`: stop and remove a draining
   backend whatever it is doing
@@ -91,3 +93,8 @@ idle without a break for `DRAIN_GRACE_SECONDS`. A probe that errors, times out
 or returns a non-2xx status counts as busy, and any busy reading restarts the
 count. The registry is in memory: a restarted router forgets draining backends,
 which then wait for an operator.
+
+A name is in a service's registry at most once, and the current backend is
+never reaped. A registration that arrives while that name is being stopped
+waits for the stop, then registers it as a new backend: the router does not
+check that a registered container is running.
