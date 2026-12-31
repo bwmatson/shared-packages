@@ -79,3 +79,17 @@ async def test_retry_http_call_reraises_original_exception_after_budget_exhauste
 
     with pytest.raises(httpx2.ConnectError):
         await always_fails()
+
+
+@pytest.mark.asyncio
+async def test_retry_http_call_says_that_it_gave_up(caplog: pytest.LogCaptureFixture):
+    @retry_http_call(max_retry_seconds=0)
+    async def always_fails() -> None:
+        raise httpx2.ConnectError("boom")
+
+    with pytest.raises(httpx2.ConnectError):
+        await always_fails()
+
+    [record] = [r for r in caplog.records if r.levelname == "ERROR"]
+    assert record.name == "shared.http"
+    assert record.getMessage().startswith("HTTP call still failing after 1 attempt(s) over ")

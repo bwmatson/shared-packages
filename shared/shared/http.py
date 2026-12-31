@@ -6,7 +6,6 @@ import uuid
 
 import httpx2
 from tenacity import (
-    RetryCallState,
     before_sleep_log,
     retry,
     retry_if_exception,
@@ -15,6 +14,7 @@ from tenacity import (
 )
 
 from shared.correlation import HEADER_NAME, get_correlation_id
+from shared.retry import log_and_reraise
 
 logger = logging.getLogger("shared.http")
 
@@ -41,17 +41,6 @@ def _is_retryable_http_error(exc: BaseException) -> bool:
     return isinstance(exc, httpx2.RequestError)
 
 
-def _log_and_reraise(retry_state: RetryCallState):
-    exc = retry_state.outcome.exception()
-    logger.error(
-        "HTTP call still failing after %d attempt(s) over %.1fs; giving up: %r",
-        retry_state.attempt_number,
-        retry_state.seconds_since_start,
-        exc,
-    )
-    raise exc
-
-
 def retry_http_call(
     max_retry_seconds: float = DEFAULT_HTTP_MAX_RETRY_SECONDS,
     min_wait_seconds: float = DEFAULT_HTTP_MIN_WAIT_SECONDS,
@@ -64,5 +53,5 @@ def retry_http_call(
         wait=wait_exponential_jitter(initial=min_wait_seconds, max=max_wait_seconds),
         retry=retry_if_exception(_is_retryable_http_error),
         before_sleep=before_sleep_log(logger, logging.WARNING),
-        retry_error_callback=_log_and_reraise,
+        retry_error_callback=log_and_reraise(logger, "HTTP call"),
     )

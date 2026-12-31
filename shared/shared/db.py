@@ -17,13 +17,14 @@ from sqlalchemy import URL
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from tenacity import (
-    RetryCallState,
     before_sleep_log,
     retry,
     retry_if_exception,
     stop_after_delay,
     wait_exponential_jitter,
 )
+
+from shared.retry import log_and_reraise
 
 logger = logging.getLogger("shared.db")
 
@@ -51,17 +52,6 @@ def is_transient_db_error(exc: BaseException) -> bool:
     return isinstance(exc, psycopg.OperationalError)
 
 
-def _log_and_reraise(retry_state: RetryCallState):
-    exc = retry_state.outcome.exception()
-    logger.error(
-        "Database still failing after %d attempt(s) over %.1fs; giving up: %r",
-        retry_state.attempt_number,
-        retry_state.seconds_since_start,
-        exc,
-    )
-    raise exc
-
-
 def retry_db_call(
     max_retry_seconds: float = DEFAULT_DB_MAX_RETRY_SECONDS,
     min_wait_seconds: float = DEFAULT_DB_MIN_WAIT_SECONDS,
@@ -74,7 +64,7 @@ def retry_db_call(
         wait=wait_exponential_jitter(initial=min_wait_seconds, max=max_wait_seconds),
         retry=retry_if_exception(is_transient_db_error),
         before_sleep=before_sleep_log(logger, logging.WARNING),
-        retry_error_callback=_log_and_reraise,
+        retry_error_callback=log_and_reraise(logger, "Database"),
     )
 
 

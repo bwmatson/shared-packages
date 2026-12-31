@@ -74,3 +74,17 @@ async def test_an_engine_notices_a_dead_connection() -> None:
     engine = make_postgres_engine("postgresql+psycopg://u:p@localhost/d")
     assert engine.pool._pre_ping
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_it_says_that_it_gave_up(caplog: pytest.LogCaptureFixture) -> None:
+    @retry_db_call(max_retry_seconds=0)
+    async def save() -> None:
+        raise ConnectionResetError("still down")
+
+    with pytest.raises(ConnectionResetError):
+        await save()
+
+    [record] = [r for r in caplog.records if r.levelname == "ERROR"]
+    assert record.name == "shared.db"
+    assert record.getMessage().startswith("Database still failing after 1 attempt(s) over ")

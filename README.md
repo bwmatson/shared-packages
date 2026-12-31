@@ -20,6 +20,7 @@ One exception: the admin API request model of `shared-deploy-router`
 |---|---|---|
 | `shared.logging_config` | one logging setup, with the correlation ID on each line | none |
 | `shared.correlation` | `X-Correlation-Id` middleware and context | `correlation` |
+| `shared.retry` | the log line and re-raise for a tenacity retry that gave up | `retry` |
 | `shared.http` | async HTTP client that sends the ID, with a retry decorator | `http` |
 | `shared.db` | Postgres engine that notices dead connections, with a retry for transactions | `db` |
 | `shared.otel` | tracer provider from `OTEL_*` variables | `logging` |
