@@ -24,8 +24,14 @@ def is_idle(body: dict) -> bool:
 
 def main() -> None:
     run(
-        [ServiceConfig(name="app", proxy_port=settings.app_proxy_port,
-                       activity_path="/internal/activity", is_idle=is_idle)],
+        [
+            ServiceConfig(
+                name="app",
+                proxy_port=settings.app_proxy_port,
+                activity_path="/internal/activity",
+                is_idle=is_idle,
+            )
+        ],
         settings,
     )
 ```
