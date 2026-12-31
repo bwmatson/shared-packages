@@ -8,9 +8,10 @@ Standard library only.
 | `boot-mounts.sh` | sourced by a boot script: recreates containers that Docker Desktop started before their bind mounts were visible |
 | `fix-docker-socket.sh` | run by hand: restores `/var/run/docker.sock` when Docker Desktop's WSL integration did not finish |
 
-Boot must not depend on a Python environment, so each repository commits its own
-copy of the scripts it uses. Change a script here, never in a copy; the
-behaviour tests are here too.
+Neither booting nor repairing the Docker socket should need a Python environment,
+so each repository commits its own copy of the scripts it uses. Change a script
+here, never in a copy. The behaviour tests here cover `boot-mounts.sh` only;
+`fix-docker-socket.sh` has only the tests of its copying and checking.
 
 ## In a repository that uses them
 

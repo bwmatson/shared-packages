@@ -3,8 +3,8 @@
 #
 # The canonical copy is shared-ops/shared_ops/scripts/fix-docker-socket.sh in
 # github.com/bwmatson/shared-packages. Change it there, not in a copy. A copy is
-# committed so that boot needs no Python; refresh it with
-# `python -m shared_ops sync <dir> fix-docker-socket.sh`.
+# committed so that it can be run by hand without a Python environment; refresh it
+# with `uv run python -m shared_ops sync <dir> fix-docker-socket.sh`.
 set -euo pipefail
 
 if [ -S /var/run/docker.sock ]; then

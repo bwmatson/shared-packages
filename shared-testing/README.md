@@ -16,7 +16,9 @@ pytest_collection = bare_pytest_guard("Bare `pytest` does not work here. Run `po
 ```
 
 A `pytest` with no path, run from the root, exits with that message. A named path,
-or a run from inside a member, is not affected.
+or a run from inside a member, is not affected. Any argument not starting with
+`-` counts as a path, an option's value included, so `pytest -k foo`,
+`pytest -m e2e` or `pytest -p x` at the root gets past the guard.
 
 pytest loads the root `conftest.py` in a member's run too, when the root is its
 rootdir, so every environment that runs tests needs `shared-testing`.

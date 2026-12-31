@@ -21,7 +21,7 @@
 # The canonical copy is shared-ops/shared_ops/scripts/boot-mounts.sh in
 # github.com/bwmatson/shared-packages. Change it there, not in a copy. A copy is
 # committed so that boot needs no Python; refresh it with
-# `python -m shared_ops sync <dir> boot-mounts.sh`.
+# `uv run python -m shared_ops sync <dir> boot-mounts.sh`.
 
 MOUNT_WAIT_TIMEOUT_S="${MOUNT_WAIT_TIMEOUT_S:-300}"
 MOUNT_POLL_S="${MOUNT_POLL_S:-5}"

@@ -1,4 +1,4 @@
-"""`python -m shared_ops sync <directory> <script>...`"""
+"""`uv run python -m shared_ops sync <directory> <script>...`"""
 
 import argparse
 from pathlib import Path

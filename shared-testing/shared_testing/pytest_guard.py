@@ -7,8 +7,11 @@ import pytest
 
 
 def bare_pytest_guard(message: str) -> Callable[[pytest.Session], None]:
-    """A `pytest_collection` hook for the root conftest.py. A run with no path
-    argument, started in the root directory, exits with `message`."""
+    """A `pytest_collection` hook for the root conftest.py. A run started in the
+    root directory with no path argument exits with `message`.
+
+    Any argument not starting with "-" counts as a path, an option's value
+    included, so `pytest -k foo`, `-m e2e` or `-p x` gets past the guard."""
 
     def pytest_collection(session: pytest.Session) -> None:
         invocation = session.config.invocation_params

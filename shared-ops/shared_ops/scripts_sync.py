@@ -65,5 +65,5 @@ def assert_script_current(copy: Path) -> None:
     problem = _problem(script_path(copy.name), copy)
     if problem:
         raise AssertionError(
-            f"{problem}\nRefresh it with: python -m shared_ops sync {copy.parent} {copy.name}"
+            f"{problem}\nRefresh it with: uv run python -m shared_ops sync {copy.parent} {copy.name}"
         )

@@ -62,11 +62,11 @@ def test_an_edited_copy_fails_with_the_difference_and_the_fix(tmp_path: Path) ->
 
     message = str(failure.value)
     assert "+echo edited" in message
-    assert f"python -m shared_ops sync {tmp_path} boot-mounts.sh" in message
+    assert f"uv run python -m shared_ops sync {tmp_path} boot-mounts.sh" in message
 
 
 def test_a_missing_copy_fails(tmp_path: Path) -> None:
-    with pytest.raises(AssertionError, match="python -m shared_ops sync"):
+    with pytest.raises(AssertionError, match="uv run python -m shared_ops sync"):
         assert_script_current(tmp_path / "boot-mounts.sh")
 
 
