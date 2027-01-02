@@ -39,3 +39,7 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.complexipy]
 max-complexity-allowed = 10
+
+[tool.uv]
+# Days a release must have been public before uv will lock it.
+exclude-newer = "14 days"
